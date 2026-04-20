@@ -28,6 +28,7 @@ public:
         uint32_t style_id;
     };
     std::vector<SpeakerInfo> get_speakers() const;
+    bool has_style(uint32_t style_id) const;
     std::vector<int16_t> synthesize(const std::string& text,
                                     uint32_t speaker_id,
                                     const SynthParams& params) override;

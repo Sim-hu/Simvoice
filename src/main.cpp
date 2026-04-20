@@ -175,9 +175,12 @@ int main() {
                             if (m != g->members.end() && !m->second.get_nickname().empty())
                                 name = m->second.get_nickname();
                         }
+                        uint32_t style_id = gs.speaker_id;
+                        if (!pool->has_style(style_id))
+                            style_id = config.default_style_id;
                         pool->submit({
                             .text = name + "さんが退出しました",
-                            .style_id = gs.speaker_id,
+                            .style_id = style_id,
                             .guild_id = guild_id,
                             .on_complete = [vc](const tts_bot::OpusFrames& opus) {
                                 if (vc->voiceclient) {
