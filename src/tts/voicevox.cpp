@@ -10,6 +10,7 @@
 
 #ifdef ENABLE_VOICEVOX
 #include "voicevox_core.h"
+#include <dpp/nlohmann/json.hpp>
 
 namespace tts_bot {
 
@@ -95,46 +96,25 @@ std::vector<VoicevoxEngine::SpeakerInfo> VoicevoxEngine::get_speakers() const {
     std::string metas(json);
     voicevox_json_free(json);
 
-    size_t pos = 0;
-    while (pos < metas.size()) {
-        auto name_key = metas.find("\"name\"", pos);
-        if (name_key == std::string::npos) break;
-
-        auto name_start = metas.find('"', name_key + 6);
-        if (name_start == std::string::npos) break;
-        ++name_start;
-        auto name_end = metas.find('"', name_start);
-        if (name_end == std::string::npos) break;
-        std::string speaker_name = metas.substr(name_start, name_end - name_start);
-
-        auto styles_key = metas.find("\"styles\"", name_end);
-        if (styles_key == std::string::npos) break;
-        auto styles_end = metas.find(']', styles_key);
-        if (styles_end == std::string::npos) break;
-
-        size_t sp = styles_key;
-        while (sp < styles_end) {
-            auto sname_key = metas.find("\"name\"", sp);
-            if (sname_key == std::string::npos || sname_key > styles_end) break;
-            auto sname_start = metas.find('"', sname_key + 6);
-            if (sname_start == std::string::npos) break;
-            ++sname_start;
-            auto sname_end = metas.find('"', sname_start);
-            if (sname_end == std::string::npos) break;
-            std::string style_name = metas.substr(sname_start, sname_end - sname_start);
-
-            auto id_key = metas.find("\"id\"", sname_end);
-            if (id_key == std::string::npos || id_key > styles_end) break;
-            auto id_start = metas.find_first_of("0123456789", id_key + 4);
-            if (id_start == std::string::npos) break;
-            auto id_end = metas.find_first_not_of("0123456789", id_start);
-            uint32_t style_id = static_cast<uint32_t>(
-                std::stoul(metas.substr(id_start, id_end - id_start)));
-
-            result.push_back({speaker_name, style_name, style_id});
-            sp = id_end;
+    try {
+        auto root = nlohmann::json::parse(metas);
+        for (const auto& speaker : root) {
+            auto speaker_name = speaker.value("name", std::string{});
+            auto styles_it = speaker.find("styles");
+            if (styles_it == speaker.end() || !styles_it->is_array()) continue;
+            for (const auto& style : *styles_it) {
+                // 追加キャラの frame_decode/sing 等の style は TTS には使えないので除外
+                auto type = style.value("type", std::string("talk"));
+                if (type != "talk") continue;
+                result.push_back({
+                    speaker_name,
+                    style.value("name", std::string{}),
+                    style.value("id", uint32_t{0}),
+                });
+            }
         }
-        pos = styles_end + 1;
+    } catch (const std::exception& e) {
+        spdlog::error("Failed to parse metas JSON: {}", e.what());
     }
     return result;
 }
