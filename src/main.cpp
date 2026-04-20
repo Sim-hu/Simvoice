@@ -191,6 +191,35 @@ int main() {
                             },
                         });
                     }
+                } else {
+                    // 参加 — Bot と同じ VC に入ったときだけ通知
+                    auto* vc = event.from()->get_voice(guild_id);
+                    if (vc && vc->voiceclient && vc->voiceclient->is_ready() &&
+                        vc->channel_id == event.state.channel_id) {
+                        auto* g = dpp::find_guild(guild_id);
+                        auto* u = dpp::find_user(user_id);
+                        std::string name = u ? std::string(u->username) : "誰か";
+                        if (g) {
+                            auto m = g->members.find(user_id);
+                            if (m != g->members.end() && !m->second.get_nickname().empty())
+                                name = m->second.get_nickname();
+                        }
+                        uint32_t style_id = gs.speaker_id;
+                        if (!pool->has_style(style_id))
+                            style_id = config.default_style_id;
+                        pool->submit({
+                            .text = name + "さんが参加しました",
+                            .style_id = style_id,
+                            .guild_id = guild_id,
+                            .on_complete = [vc](const tts_bot::OpusFrames& opus) {
+                                if (vc->voiceclient) {
+                                    for (auto& frame : opus.frames)
+                                        vc->voiceclient->send_audio_opus(
+                                            const_cast<uint8_t*>(frame.data()), frame.size());
+                                }
+                            },
+                        });
+                    }
                 }
             }
 
