@@ -107,6 +107,13 @@ void handle_message(const dpp::message_create_t& event, dpp::cluster& bot,
         pitch = static_cast<float>(gs.pitch_scale);
     }
 
+    // 現行モデルに無い style_id(旧DB値や未導入キャラ) は既定にフォールバック
+    if (!pool.has_style(style_id)) {
+        spdlog::warn("Unknown style_id {} (guild {}, user {}), falling back to {}",
+                     style_id, gid, uid, fallback_style_id);
+        style_id = fallback_style_id;
+    }
+
     auto* voice_client = vc->voiceclient.get();
 
     pool.submit({

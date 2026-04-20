@@ -25,3 +25,11 @@ Discord 向けの VOICEVOX ベース読み上げ bot です。
 - `action:add word:<単語> reading:<読み>`
 - `action:remove word:<単語>`
 - `action:list`
+
+## 追加キャラクターの読み込み
+
+`MODEL_DIR` に配置された `.vvm` ファイルは起動時に自動ロードされます。
+VOICEVOX 追加キャラ VVM をダウンロードして `MODEL_DIR` に置けば利用可能です。
+
+現行モデルに存在しない `style_id` が DB に保存されていた場合（旧モデルの残骸等）、
+合成時に `DEFAULT_STYLE_ID` へ自動フォールバックし、`/set` の表示では `(未ロード)` と表示されます。

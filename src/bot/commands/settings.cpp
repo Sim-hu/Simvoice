@@ -81,7 +81,9 @@ std::optional<uint32_t> resolve_speaker(const std::string& input,
     if (!engine) return std::nullopt;
 
     try {
-        return static_cast<uint32_t>(std::stoul(input));
+        auto id = static_cast<uint32_t>(std::stoul(input));
+        if (engine->has_style(id)) return id;
+        return std::nullopt;
     } catch (...) {
     }
 
@@ -100,7 +102,7 @@ std::string speaker_label(uint32_t id, VoicevoxEngine* engine) {
                 return build_speaker_label(speaker);
         }
     }
-    return std::to_string(id);
+    return std::to_string(id) + " (未ロード)";
 }
 
 uint32_t resolve_effective_speaker_id(

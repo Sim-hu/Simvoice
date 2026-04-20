@@ -4,6 +4,9 @@
 #include <spdlog/spdlog.h>
 #include <stdexcept>
 #include <filesystem>
+#include <mutex>
+#include <optional>
+#include <unordered_set>
 
 #ifdef ENABLE_VOICEVOX
 #include "voicevox_core.h"
@@ -14,6 +17,9 @@ struct VoicevoxEngine::Impl {
     const VoicevoxOnnxruntime* onnxruntime = nullptr;
     OpenJtalkRc* open_jtalk = nullptr;
     VoicevoxSynthesizer* synthesizer = nullptr;
+
+    mutable std::mutex styles_mutex;
+    mutable std::optional<std::unordered_set<uint32_t>> loaded_styles;
 
     ~Impl() {
         if (synthesizer) voicevox_synthesizer_delete(synthesizer);
@@ -148,6 +154,18 @@ void VoicevoxEngine::load_models_from_dir(const std::string& dir) {
             spdlog::info("VOICEVOX: Loaded {}", entry.path().filename().string());
         }
     }
+    std::lock_guard lock(impl_->styles_mutex);
+    impl_->loaded_styles.reset();
+}
+
+bool VoicevoxEngine::has_style(uint32_t style_id) const {
+    std::lock_guard lock(impl_->styles_mutex);
+    if (!impl_->loaded_styles) {
+        std::unordered_set<uint32_t> ids;
+        for (const auto& sp : get_speakers()) ids.insert(sp.style_id);
+        impl_->loaded_styles = std::move(ids);
+    }
+    return impl_->loaded_styles->contains(style_id);
 }
 
 static std::string modify_audio_query_json(const std::string& json,
@@ -224,6 +242,7 @@ std::vector<uint8_t> VoicevoxEngine::tts(const std::string&, uint32_t) {
 
 void VoicevoxEngine::load_models_from_dir(const std::string&) {}
 std::vector<VoicevoxEngine::SpeakerInfo> VoicevoxEngine::get_speakers() const { return {}; }
+bool VoicevoxEngine::has_style(uint32_t) const { return false; }
 
 std::vector<int16_t> VoicevoxEngine::synthesize(const std::string&, uint32_t, const SynthParams&) {
     throw std::runtime_error("VOICEVOX not available");

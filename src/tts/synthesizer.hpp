@@ -38,6 +38,8 @@ public:
     AudioCache& cache_ref() { return cache_; }
     FrequencyTracker& freq_ref() { return freq_tracker_; }
 
+    bool has_style(uint32_t style_id) const { return engine_.has_style(style_id); }
+
     struct SynthStats {
         uint64_t total_synths = 0;
         double total_ms = 0;
